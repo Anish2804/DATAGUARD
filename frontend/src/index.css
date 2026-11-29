@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* Design tokens. Chart colors follow the validated reference palette (see dataviz palette). */
+:root {
+  color-scheme: light;
+  --surface-0: #f6f7f9;
+  --surface-1: #ffffff;
+  --surface-2: #f0f2f5;
+  --border: #e2e5ea;
+  --text-primary: #191919;
+  --text-secondary: #5f6670;
+  --accent: #1b64be;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e9ecef;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --good-text: #006c10;
+  --critical-text: #b42a2b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-0: #111213;
+    --surface-1: #191919;
+    --surface-2: #232425;
+    --border: #2f3133;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --accent: #6aabf1;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --grid: #2a2b2d;
+    --good-text: #4fd166;
+    --critical-text: #f08283;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #111213;
+  --surface-1: #191919;
+  --surface-2: #232425;
+  --border: #2f3133;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --accent: #6aabf1;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #2a2b2d;
+  --good-text: #4fd166;
+  --critical-text: #f08283;
+}
+
+@theme inline {
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-accent: var(--accent);
+  --color-good: var(--good-text);
+  --color-bad: var(--critical-text);
+}
+
+body {
+  margin: 0;
+  background: var(--surface-0);
+  color: var(--text-primary);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+.tabular { font-variant-numeric: tabular-nums; }

@@ -1,0 +1,57 @@
+[project]
+name = "dataguard"
+version = "1.0.0"
+description = "Enterprise Data Quality and Validation Platform"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi==0.165.0",
+  "uvicorn[standard]==0.55.0",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.3",
+  "sqlalchemy==2.1.9",
+  "alembic==1.20.1",
+  "psycopg[binary]==3.3.9",
+  "pandas==3.1.1",
+  "numpy==2.5.5",
+  "pyarrow==26.0.1",
+  "celery[redis]==5.7.0",
+  "redis==8.2.0",
+  "prometheus-client==0.26.0",
+  "python-multipart==0.0.34",
+  "psutil==7.2.2",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+  "pytest-asyncio==1.5.0",
+  "httpx==0.29.0",
+  "ruff==0.17.6",
+  "locust==2.47.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: requires PostgreSQL", "slow: large dataset tests"]
+filterwarnings = ["ignore::DeprecationWarning:celery.*"]
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008", "E721"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]

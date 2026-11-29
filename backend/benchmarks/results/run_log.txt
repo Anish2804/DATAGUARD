@@ -1,0 +1,66 @@
+== csv
+  csv warmup: validate 1.386s (72,168 rec/s) ingest 0.036s profile 2.288s e2e 4.863s
+  csv warmup: validate 1.313s (76,160 rec/s) ingest 0.056s profile 2.476s e2e 4.955s
+  csv rep 1/10: validate 1.475s (67,793 rec/s) ingest 0.063s profile 2.771s e2e 5.115s
+  csv rep 2/10: validate 1.459s (68,519 rec/s) ingest 0.083s profile 2.554s e2e 4.793s
+  csv rep 3/10: validate 1.774s (56,377 rec/s) ingest 0.057s profile 2.967s e2e 5.525s
+  csv rep 4/10: validate 1.410s (70,912 rec/s) ingest 0.053s profile 2.403s e2e 4.685s
+  csv rep 5/10: validate 1.264s (79,116 rec/s) ingest 0.066s profile 2.427s e2e 4.456s
+  csv rep 6/10: validate 1.336s (74,840 rec/s) ingest 0.057s profile 2.423s e2e 4.255s
+  csv rep 7/10: validate 1.302s (76,792 rec/s) ingest 0.052s profile 2.468s e2e 4.461s
+  csv rep 8/10: validate 1.550s (64,518 rec/s) ingest 0.058s profile 2.572s e2e 4.432s
+  csv rep 9/10: validate 1.332s (75,066 rec/s) ingest 0.057s profile 2.324s e2e 4.857s
+  csv rep 10/10: validate 1.361s (73,467 rec/s) ingest 0.045s profile 2.448s e2e 4.753s
+== parquet
+  parquet warmup: validate 1.350s (74,095 rec/s) ingest 0.034s profile 2.566s e2e 4.371s
+  parquet warmup: validate 1.287s (77,704 rec/s) ingest 0.026s profile 2.631s e2e 4.454s
+  parquet rep 1/10: validate 1.295s (77,232 rec/s) ingest 0.029s profile 2.614s e2e 4.628s
+  parquet rep 2/10: validate 1.342s (74,528 rec/s) ingest 0.032s profile 2.598s e2e 4.684s
+  parquet rep 3/10: validate 1.272s (78,586 rec/s) ingest 0.030s profile 2.657s e2e 4.569s
+  parquet rep 4/10: validate 1.337s (74,814 rec/s) ingest 0.026s profile 2.616s e2e 4.588s
+  parquet rep 5/10: validate 1.403s (71,273 rec/s) ingest 0.021s profile 2.626s e2e 5.425s
+  parquet rep 6/10: validate 1.712s (58,424 rec/s) ingest 0.030s profile 3.213s e2e 5.525s
+  parquet rep 7/10: validate 1.236s (80,875 rec/s) ingest 0.025s profile 3.662s e2e 4.919s
+  parquet rep 8/10: validate 1.281s (78,061 rec/s) ingest 0.024s profile 2.288s e2e 3.979s
+  parquet rep 9/10: validate 1.207s (82,884 rec/s) ingest 0.021s profile 3.046s e2e 4.156s
+  parquet rep 10/10: validate 1.114s (89,762 rec/s) ingest 0.019s profile 2.224s e2e 4.898s
+== json
+  json warmup: validate 2.875s (34,788 rec/s) ingest 0.817s profile 3.283s e2e 7.940s
+  json warmup: validate 3.559s (28,099 rec/s) ingest 0.844s profile 3.966s e2e 7.410s
+  json rep 1/10: validate 2.628s (38,050 rec/s) ingest 0.842s profile 3.538s e2e 6.772s
+  json rep 2/10: validate 3.366s (29,712 rec/s) ingest 1.264s profile 4.064s e2e 8.142s
+  json rep 3/10: validate 3.073s (32,543 rec/s) ingest 0.795s profile 3.283s e2e 6.662s
+  json rep 4/10: validate 2.738s (36,517 rec/s) ingest 0.850s profile 3.454s e2e 6.347s
+  json rep 5/10: validate 2.581s (38,740 rec/s) ingest 0.786s profile 3.361s e2e 7.053s
+  json rep 6/10: validate 2.511s (39,818 rec/s) ingest 0.987s profile 3.267s e2e 6.287s
+  json rep 7/10: validate 2.702s (37,011 rec/s) ingest 0.765s profile 3.138s e2e 7.363s
+  json rep 8/10: validate 2.607s (38,364 rec/s) ingest 0.803s profile 3.126s e2e 6.443s
+  json rep 9/10: validate 2.676s (37,365 rec/s) ingest 0.734s profile 3.051s e2e 6.397s
+  json rep 10/10: validate 2.632s (37,997 rec/s) ingest 0.914s profile 3.554s e2e 6.430s
+== ndjson
+  ndjson warmup: validate 2.467s (40,532 rec/s) ingest 0.778s profile 3.526s e2e 6.560s
+  ndjson warmup: validate 2.524s (39,624 rec/s) ingest 0.950s profile 3.068s e2e 6.772s
+  ndjson rep 1/10: validate 2.724s (36,708 rec/s) ingest 0.858s profile 3.207s e2e 7.075s
+  ndjson rep 2/10: validate 3.305s (30,257 rec/s) ingest 0.830s profile 3.236s e2e 6.950s
+  ndjson rep 3/10: validate 2.778s (35,994 rec/s) ingest 0.976s profile 3.352s e2e 6.969s
+  ndjson rep 4/10: validate 2.709s (36,917 rec/s) ingest 0.824s profile 3.947s e2e 7.230s
+  ndjson rep 5/10: validate 2.759s (36,243 rec/s) ingest 0.921s profile 3.884s e2e 7.357s
+  ndjson rep 6/10: validate 2.936s (34,065 rec/s) ingest 0.904s profile 3.362s e2e 6.816s
+  ndjson rep 7/10: validate 2.953s (33,869 rec/s) ingest 0.920s profile 3.624s e2e 6.704s
+  ndjson rep 8/10: validate 2.745s (36,432 rec/s) ingest 1.062s profile 3.979s e2e 7.038s
+  ndjson rep 9/10: validate 2.776s (36,019 rec/s) ingest 0.875s profile 3.423s e2e 7.094s
+  ndjson rep 10/10: validate 2.653s (37,695 rec/s) ingest 0.842s profile 3.470s e2e 7.159s
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\Users\akash\DATAGUARD\backend\benchmarks\benchmark_report.py", line 85, in <module>
+    main()
+  File "c:\Users\akash\DATAGUARD\backend\benchmarks\benchmark_report.py", line 80, in main
+    (RESULTS_DIR / "latest.md").write_text(md + "\n")
+  File "C:\Users\akash\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\pathlib.py", line 1048, in write_text
+    return f.write(data)
+           ^^^^^^^^^^^^^
+  File "C:\Users\akash\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2265' in position 178: character maps to <undefined>

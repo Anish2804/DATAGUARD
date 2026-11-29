@@ -1,0 +1,63 @@
+{
+  "format": "parquet",
+  "method": "fresh subprocess per configuration; 1 warm-up + 3 measured runs; seconds = median of the 3",
+  "chunk_size": [
+    {
+      "chunk_size": 10000,
+      "rules": 21,
+      "baseline_rss_bytes": 120918016,
+      "peak_rss_bytes": 243355648,
+      "seconds": 2.6954060999996727,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 37100.16089969231,
+      "peak_rss_delta_bytes": 122437632
+    },
+    {
+      "chunk_size": 50000,
+      "rules": 21,
+      "baseline_rss_bytes": 121090048,
+      "peak_rss_bytes": 301015040,
+      "seconds": 1.8191656000017247,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 54970.25669345616,
+      "peak_rss_delta_bytes": 179924992
+    },
+    {
+      "chunk_size": 100000,
+      "rules": 21,
+      "baseline_rss_bytes": 121282560,
+      "peak_rss_bytes": 318070784,
+      "seconds": 1.7003898999973899,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 58810.041155945175,
+      "peak_rss_delta_bytes": 196788224
+    }
+  ],
+  "rule_sets": [
+    {
+      "rule_set": "light (5 rules)",
+      "rules": 5,
+      "baseline_rss_bytes": 121057280,
+      "peak_rss_bytes": 184356864,
+      "seconds": 0.2798774000002595,
+      "records": 100000,
+      "invalid": 8150,
+      "throughput_records_per_second": 357299.3031945676,
+      "peak_rss_delta_bytes": 63299584
+    },
+    {
+      "rule_set": "standard (21 rules)",
+      "rules": 21,
+      "baseline_rss_bytes": 121151488,
+      "peak_rss_bytes": 313896960,
+      "seconds": 1.7923942999987048,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 55791.295475595,
+      "peak_rss_delta_bytes": 192745472
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "dataset": "customer_data_sample",
+  "records": 1000,
+  "columns": [
+    "customer_id",
+    "full_name",
+    "email",
+    "phone",
+    "age",
+    "country",
+    "registration_date",
+    "account_status",
+    "annual_income"
+  ],
+  "seed": 42,
+  "rates": {
+    "email_missing": 0.02,
+    "email_invalid": 0.02,
+    "name_blank": 0.01,
+    "name_too_long": 0.002,
+    "phone_missing": 0.01,
+    "phone_invalid": 0.02,
+    "age_negative": 0.01,
+    "age_too_high": 0.005,
+    "age_non_numeric": 0.003,
+    "age_decimal": 0.002,
+    "country_unexpected": 0.015,
+    "status_unexpected": 0.005,
+    "date_invalid": 0.01,
+    "date_out_of_range": 0.005,
+    "income_outlier": 0.005,
+    "id_malformed": 0.003,
+    "duplicate_id": 0.005,
+    "duplicate_row": 0.005,
+    "tricky_valid": 0.005,
+    "email_international": 0.001
+  },
+  "label_counts": {
+    "ALLOWED_VALUES:account_status": 5,
+    "ALLOWED_VALUES:country": 15,
+    "BLANK_STRING_CHECK:full_name": 9,
+    "COMPOSITE_UNIQUENESS:email,phone": 8,
+    "DATA_TYPE_CHECK:age": 5,
+    "DATE_FORMAT:registration_date": 11,
+    "DATE_RANGE:registration_date": 17,
+    "DUPLICATE_ROW": 8,
+    "EMAIL_FORMAT:email": 19,
+    "LIMITATION:EMAIL_FORMAT:email": 2,
+    "NUMERIC_MIN_MAX:age": 10,
+    "OUTLIER_DETECTION:annual_income": 3,
+    "PHONE_FORMAT:phone": 26,
+    "REGEX_PATTERN:customer_id": 9,
+    "REQUIRED_NOT_NULL:email": 17,
+    "STRING_LENGTH:full_name": 1,
+    "UNIQUE_COLUMN:customer_id": 13
+  },
+  "injected_duplicates": {
+    "duplicate_id": 5,
+    "duplicate_row": 8
+  },
+  "records_with_any_defect": 143,
+  "files": {
+    "csv": {
+      "name": "customer_data_sample.csv",
+      "sha256": "3448af3403e67c43a7187d1c0341f217e0940ee0941a91707e10718e22239e74",
+      "bytes": 103087
+    },
+    "json": {
+      "name": "customer_data_sample.json",
+      "sha256": "1b133e372938b2a5d3e1c30a12ce186cb45909d495f5fd21724afdee09e4c453",
+      "bytes": 248068
+    },
+    "ndjson": {
+      "name": "customer_data_sample.ndjson",
+      "sha256": "3694abe53a3fdeda325c436d786c829fa9531376283c08ea8039bcd0291c1574",
+      "bytes": 247068
+    },
+    "parquet": {
+      "name": "customer_data_sample.parquet",
+      "sha256": "37feca25fa086c700b7217297d77b44d92a0485d52f33606e133f0847cfbdce0",
+      "bytes": 54962
+    }
+  },
+  "labels_file": "customer_data_sample_labels.csv",
+  "row_reference": "0-based record index in file order (header excluded)"
+}

@@ -1,0 +1,85 @@
+{
+  "format": "csv",
+  "method": "fresh subprocess per configuration; 1 warm-up + 3 measured runs; seconds = median of the 3",
+  "chunk_size": [
+    {
+      "chunk_size": 5000,
+      "rules": 21,
+      "baseline_rss_bytes": 121368576,
+      "peak_rss_bytes": 247689216,
+      "seconds": 2.070682699999452,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 48293.25130307336,
+      "peak_rss_delta_bytes": 126320640
+    },
+    {
+      "chunk_size": 10000,
+      "rules": 21,
+      "baseline_rss_bytes": 121085952,
+      "peak_rss_bytes": 260136960,
+      "seconds": 3.0080476999974053,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 33244.15367485239,
+      "peak_rss_delta_bytes": 139051008
+    },
+    {
+      "chunk_size": 25000,
+      "rules": 21,
+      "baseline_rss_bytes": 121237504,
+      "peak_rss_bytes": 262365184,
+      "seconds": 2.264214799997717,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 44165.42105461939,
+      "peak_rss_delta_bytes": 141127680
+    },
+    {
+      "chunk_size": 50000,
+      "rules": 21,
+      "baseline_rss_bytes": 121040896,
+      "peak_rss_bytes": 264765440,
+      "seconds": 1.8402311999998346,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 54340.99802242728,
+      "peak_rss_delta_bytes": 143724544
+    },
+    {
+      "chunk_size": 100000,
+      "rules": 21,
+      "baseline_rss_bytes": 121380864,
+      "peak_rss_bytes": 269004800,
+      "seconds": 3.0937510000003385,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 32323.221875318686,
+      "peak_rss_delta_bytes": 147623936
+    }
+  ],
+  "rule_sets": [
+    {
+      "rule_set": "light (5 rules)",
+      "rules": 5,
+      "baseline_rss_bytes": 121155584,
+      "peak_rss_bytes": 215007232,
+      "seconds": 1.0830562000010104,
+      "records": 100000,
+      "invalid": 8150,
+      "throughput_records_per_second": 92331.31207771739,
+      "peak_rss_delta_bytes": 93851648
+    },
+    {
+      "rule_set": "standard (21 rules)",
+      "rules": 21,
+      "baseline_rss_bytes": 121487360,
+      "peak_rss_bytes": 256647168,
+      "seconds": 2.786152200002107,
+      "records": 100000,
+      "invalid": 13535,
+      "throughput_records_per_second": 35891.793707437944,
+      "peak_rss_delta_bytes": 135159808
+    }
+  ]
+}

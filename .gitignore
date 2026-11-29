@@ -1,0 +1,29 @@
+# secrets
+.env
+*.env.local
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.json
+coverage.xml
+htmlcov/
+backend/prof
+backend/var/
+
+# generated datasets (reproducible with benchmarks/generate_dataset.py)
+data/generated/
+
+# node
+node_modules/
+frontend/dist/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
