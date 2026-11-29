@@ -22,7 +22,12 @@ class UnsafePathError(DataGuardError):
 
 
 def safe_join(base: Path, name: str) -> Path:
-    """Resolve `name` inside `base`; refuse anything that escapes it (path traversal)."""
+    """Resolve `name` inside `base`; refuse anything that escapes it (path traversal).
+
+    Backslashes and NUL bytes are rejected on every OS so behaviour does not depend on the platform's separator.
+    """
+    if "\\" in name or "\x00" in name:
+        raise UnsafePathError("Path contains a forbidden character")
     base = base.resolve()
     candidate = (base / name).resolve()
     if candidate != base and base not in candidate.parents:
