@@ -39,7 +39,20 @@
 | Backend: ruff lint + format check | clean |
 | Frontend: `tsc --noEmit`, Vitest | clean, **9 passed** |
 | Frontend: production build | OK (largest chunk 449 kB, Recharts) |
+| GitHub Actions (github.com/Anish2804/DATAGUARD) | backend-lint, backend-tests (169 tests on Linux + PostgreSQL service, 80% gate), frontend, docker (build + stack health): **all passing** |
 | Docker Compose | all 8 services healthy; upload → Celery profiling → Celery validation → report verified through nginx; Prometheus targets `dataguard-api` and `dataguard-worker` up with real values; Grafana dashboard provisioned |
+
+## Deployment
+Deployed locally with Docker Compose (WSL2): UI http://localhost:8080, API http://localhost:8000/api/v1/docs,
+Grafana http://localhost:3000, Prometheus http://localhost:9090. The full 100K dataset was run through the
+deployed Celery worker: 100,000 records, 13,535 invalid (matches the ground truth), score 94.95. Engine throughput
+was 41,018 rec/s and the job took 4.6 s (a single observation inside a Linux container, not a benchmark).
+
+## Defects found and fixed during the final audit
+- The first CI run on Linux exposed a platform difference in `safe_join` (a backslash is not a separator on Linux).
+  Backslashes and NUL bytes are now rejected on every OS.
+- nginx cached the API container's IP at startup and returned 502 after the API was recreated. It now
+  re-resolves through Docker DNS (`resolver 127.0.0.11`).
 
 ## Known defects and limitations
 - The `EMAIL_FORMAT` rule rejects internationalised (RFC 6531) addresses (documented and measured). `PHONE_FORMAT`
@@ -51,12 +64,10 @@
 - The frontend has not been tested in a browser by an automated UI test (Playwright etc.). Component tests run
   against real API response shapes, and the pages were exercised against the live API only through the backend
   integration tests and curl.
-- GitHub Actions CI has been written but not yet run on GitHub at the time of this audit. The first push triggers it.
 - The Locust load test exists but has not been run. Parallel-worker throughput has not been benchmarked.
 - The project was built and measured on Windows + WSL2 Docker. Linux-native numbers may differ.
 
 ## Next actions
-1. Check the first CI run on GitHub.
-2. Add Playwright end-to-end UI tests.
-3. Speed up profiling (skip pattern analysis on identifier-like columns, cache date parsing).
-4. Optional: an IDN-aware email mode; libphonenumber-based phone validation.
+1. Add Playwright end-to-end UI tests.
+2. Speed up profiling (skip pattern analysis on identifier-like columns, cache date parsing).
+3. Optional: an IDN-aware email mode; libphonenumber-based phone validation.
