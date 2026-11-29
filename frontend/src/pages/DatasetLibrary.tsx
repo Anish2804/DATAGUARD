@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, type Dataset } from "../api/client";
 import { Button, Card, Empty, ErrorBox, Loading, Pagination, StatusBadge, Table, fmtBytes, fmtDate, fmtInt, fmtNum, inputCls, useApi } from "../components/ui";
@@ -11,23 +11,43 @@ export default function DatasetLibrary() {
   const [fmt, setFmt] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const list = useApi(() => api.listDatasets({ search, file_format: fmt, status, page, page_size: 20 }), [search, fmt, status, page],
+  const [refresh, setRefresh] = useState(0);
+  const list = useApi(() => api.listDatasets({ search, file_format: fmt, status, page, page_size: 20 }), [search, fmt, status, page, refresh],
     (d) => (d?.items.some((x) => ACTIVE.has(x.status)) ? 1500 : null));
   const [file, setFile] = useState<File | null>(null);
   const [declared, setDeclared] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploadError, setUploadError] = useState<Error | null>(null);
+  const [notice, setNotice] = useState("");
+  const [dragging, setDragging] = useState(false);
   const [historyFor, setHistoryFor] = useState<Dataset | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
+  const pick = (f: File | null) => {
+    setFile(f);
+    setUploadError(null);
+    setNotice("");
+  };
+  const onDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    pick(e.dataTransfer.files?.[0] ?? null);
+  };
   const doUpload = async () => {
-    if (!file) return;
+    if (!file) {
+      setNotice("Choose a file first: click the box above or drag a file onto it.");
+      return;
+    }
     setBusy(true);
     setUploadError(null);
+    setNotice("");
     try {
-      await api.upload(file, declared || undefined);
+      const res = await api.upload(file, declared || undefined);
+      setNotice(`Uploaded ${res.dataset.filename}. Profiling has started; the status updates automatically.`);
       setFile(null);
+      if (inputRef.current) inputRef.current.value = "";
       setPage(1);
-      await list.reload();
+      setRefresh((r) => r + 1); // restarts polling so the new row moves from UPLOADED to READY on its own
     } catch (e) {
       setUploadError(e as Error);
     } finally {
@@ -43,13 +63,29 @@ export default function DatasetLibrary() {
     <>
       <PageHeader title="Dataset Library" subtitle="Upload CSV, JSON (array or NDJSON) or Parquet. Every upload is profiled automatically." />
       <Card title="Upload dataset" className="mb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <input aria-label="Dataset file" type="file" accept=".csv,.json,.ndjson,.jsonl,.parquet" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+        <label
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors ${dragging ? "border-accent bg-surface-2" : "border-line hover:border-accent hover:bg-surface-2"}`}
+        >
+          <input ref={inputRef} aria-label="Dataset file" type="file" accept=".csv,.tsv,.txt,.json,.ndjson,.jsonl,.parquet"
+            className="sr-only" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          <span className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white">Choose file</span>
+          {file ? (
+            <span className="text-sm"><b>{file.name}</b> · {fmtBytes(file.size)}</span>
+          ) : (
+            <span className="text-sm text-muted">or drag and drop a CSV, JSON, NDJSON or Parquet file here</span>
+          )}
+        </label>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <select aria-label="Declared format" className={inputCls} value={declared} onChange={(e) => setDeclared(e.target.value)}>
             <option value="">Detect format from content</option>
             <option value="csv">CSV</option><option value="json">JSON array</option><option value="ndjson">NDJSON</option><option value="parquet">Parquet</option>
           </select>
-          <Button variant="primary" disabled={!file || busy} onClick={doUpload}>{busy ? "Uploading…" : "Upload"}</Button>
+          <Button variant="primary" disabled={busy} onClick={doUpload}>{busy ? "Uploading…" : "Upload"}</Button>
+          {file && !busy && <Button onClick={() => { pick(null); if (inputRef.current) inputRef.current.value = ""; }}>Clear</Button>}
+          {notice && <span role="status" className="text-sm text-muted">{notice}</span>}
         </div>
         <div className="mt-2"><ErrorBox error={uploadError} /></div>
       </Card>

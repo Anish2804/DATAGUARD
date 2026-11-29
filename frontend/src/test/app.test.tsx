@@ -106,6 +106,34 @@ describe("pages use the real API shape", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("/api/v1/datasets?page=1&page_size=20");
   });
 
+  it("dataset library upload: hint without a file, multipart POST with one", async () => {
+    const page = { items: [], total: 0, page: 1, page_size: 20 };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/datasets/upload")) {
+        return new Response(JSON.stringify({ dataset: { id: "d9", filename: "people.csv" }, profiling_job_id: "p9" }), { status: 201 });
+      }
+      void init;
+      return new Response(JSON.stringify(page), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MemoryRouter><DatasetLibrary /></MemoryRouter>);
+    await screen.findByText("No datasets match.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Choose a file first");
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/upload"))).toBe(false);
+
+    const file = new File(["id,name\n1,a\n"], "people.csv", { type: "text/csv" });
+    fireEvent.change(screen.getByLabelText("Dataset file"), { target: { files: [file] } });
+    expect(screen.getByText("people.csv")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Uploaded people.csv"));
+    const call = fetchMock.mock.calls.find(([u]) => String(u).includes("/upload"))!;
+    expect(call[1]?.method).toBe("POST");
+    expect((call[1]?.body as FormData).get("file")).toBeInstanceOf(File);
+  });
+
   it("quality report renders scores, definitions and rule summary", async () => {
     mockFetch({
       "/validation-jobs/j1/report": {
