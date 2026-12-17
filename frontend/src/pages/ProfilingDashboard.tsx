@@ -27,7 +27,7 @@ export default function ProfilingDashboard() {
     <>
       <PageHeader title={`Profiling · ${ds.data?.filename ?? ""}`}
         subtitle={<>Status <StatusBadge status={p?.profiling_status ?? "PENDING"} /> · statistics computed in streaming chunks; approximations are labelled</>}
-        actions={<><Link to={`/datasets/${id}`}><Button>Explorer</Button></Link><Button onClick={reprofile} disabled={busy}>Re-run profiling</Button></>} />
+        actions={<><Link to={`/datasets/${id}`}><Button>Explorer</Button></Link>{!ds.data?.shared && <Button onClick={reprofile} disabled={busy}>Re-run profiling</Button>}</>} />
       <ErrorBox error={prof.error ?? ds.error} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Stat label="Records" value={fmtInt(sum.record_count)} />

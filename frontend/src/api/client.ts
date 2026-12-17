@@ -54,7 +54,7 @@ export interface Dataset {
   id: string; filename: string; storage_filename: string; file_format: string; file_size_bytes: number;
   record_count: number | null; column_count: number | null; status: string; profiling_status: string | null;
   error_message: string | null; created_at: string; updated_at: string;
-  latest_quality_score: number | null; latest_validation_job_id: string | null;
+  shared?: boolean; latest_quality_score: number | null; latest_validation_job_id: string | null;
 }
 export interface DatasetDetail extends Dataset {
   schema: { columns: SchemaColumn[]; native?: Record<string, unknown> | null } | null;
@@ -187,7 +187,7 @@ export interface BenchmarkResult {
 // ------------------------------------------------------------------------------------- calls
 
 export const api = {
-  health: () => request<{ status: string; checks: Record<string, string> }>("/health"),
+  health: () => request<{ status: string; checks: Record<string, string>; public_demo?: boolean }>("/health"),
   listDatasets: (p: { search?: string; file_format?: string; status?: string; page?: number; page_size?: number }) =>
     request<Page<Dataset>>(`/datasets${qs(p)}`),
   getDataset: (id: string) => request<DatasetDetail>(`/datasets/${id}`),

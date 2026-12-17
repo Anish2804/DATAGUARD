@@ -1,0 +1,18 @@
+# Used only by deploy/demo/Dockerfile (build context = repository root)
+*
+!backend/app
+!backend/alembic
+!backend/alembic.ini
+!backend/benchmarks
+backend/benchmarks/results/*
+!backend/benchmarks/results/latest.json
+!backend/pyproject.toml
+!backend/uv.lock
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/e2e
+frontend/test-results
+!data/samples
+!deploy/demo/start.sh
+**/__pycache__

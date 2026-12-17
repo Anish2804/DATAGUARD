@@ -92,3 +92,24 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  demo:
+    runs-on: ubuntu-24.04
+    needs: [backend-tests, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Build the public demo image and start it with the free plan's memory limit
+        run: |
+          docker build -f deploy/demo/Dockerfile -t dataguard-demo .
+          docker run -d --name demo --memory 512m --memory-swap 512m -p 8080:10000 dataguard-demo
+          timeout 120 sh -c 'until curl -fs http://localhost:8080/api/v1/health; do sleep 1; done'
+      - name: Browser tests against the demo
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run test:e2e
+      - name: Logs on failure
+        if: failure()
+        run: docker logs demo

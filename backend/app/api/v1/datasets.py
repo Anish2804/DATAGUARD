@@ -38,6 +38,7 @@ UPLOAD_OVERHEAD = 64 * 1024
 
 def _out(ds: Any, scores: dict[uuid.UUID, dict[str, Any]], model: type[DatasetOut] = DatasetOut) -> DatasetOut:
     out = model.model_validate(ds)
+    out.shared = get_settings().public_demo and ds.owner is None
     s = scores.get(ds.id)
     if s:
         out.latest_quality_score, out.latest_validation_job_id = s["quality_score"], s["job_id"]
@@ -59,6 +60,8 @@ def upload(
     if length and length.isdigit() and int(length) > settings.max_upload_bytes + UPLOAD_OVERHEAD:
         raise FileTooLargeError(f"Upload exceeds the maximum size of {settings.max_upload_bytes} bytes")
     ds, job = datasets.upload_dataset(db, settings, file.file, file.filename, file_format, delimiter, encoding)
+    if settings.public_demo:
+        datasets.evict_visitor_datasets(db, settings)
     dispatch("profile", job.id, background)
     return UploadResponse(dataset=DatasetOut.model_validate(ds), profiling_job_id=job.id)
 
@@ -142,6 +145,7 @@ def get_profile(dataset_id: uuid.UUID, db: DB) -> ProfileOut:
 @router.post("/{dataset_id}/profile", response_model=ProfilingJobOut, status_code=status.HTTP_202_ACCEPTED)
 def reprofile(dataset_id: uuid.UUID, db: DB, background: BackgroundTasks) -> ProfilingJob:
     ds = datasets.get_dataset(db, dataset_id)
+    datasets.ensure_writable(ds)
     if ds.status in (DatasetStatus.PROFILING, DatasetStatus.VALIDATING):
         raise ConflictError(f"Dataset is {ds.status.value}")
     job = ProfilingJob(dataset_id=ds.id, status=JobStatus.PENDING)

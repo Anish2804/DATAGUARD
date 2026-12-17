@@ -64,8 +64,8 @@ matters because the same column can arrive with different dtypes in different ch
   labelled benchmark contains internationalised addresses on purpose, and they are reported as false positives.
 * **Phone:** structural checks only. There is no per-country numbering-plan validation (that would need
   libphonenumber).
-* **Regex:** user patterns run on Python's backtracking engine. Patterns are length-limited and compiled up front,
-  but catastrophic backtracking is still possible with adversarial patterns.
+* **Regex:** patterns run on RE2, which cannot hang. Only patterns with lookaround or backreferences, which RE2 lacks, use
+  Python's backtracking engine, where an adversarial pattern can be very slow. The public demo rejects those.
 * **Hash collisions** in uniqueness rules: probability ≈ n²/2⁶⁵ (≈ 3·10⁻⁶ for 10⁷ keys).
 
 ## Scoring

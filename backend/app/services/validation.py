@@ -52,6 +52,7 @@ from app.services.profiling import claim_job, worker_identity
 from app.validation.base import DatasetContext, Rule, RuleScope
 from app.validation.engine import EngineResult, ValidationEngine
 from app.validation.registry import build_rule
+from app.validation.rules.formats import RegexPattern, is_linear_time
 from app.validation.scoring import compute_quality_score, validate_weights
 
 log = get_logger(__name__)
@@ -115,6 +116,10 @@ def create_validation_job(
     if not 100 <= cs <= 1_000_000:
         raise ValidationConfigError("chunk_size must be between 100 and 1,000,000")
     rules = build_plan(dataset_context(db, ds), specs)
+    if settings.public_demo:
+        for r in rules:
+            if isinstance(r, RegexPattern) and not is_linear_time(r.config.pattern):
+                raise ValidationConfigError(f"Rule #{r.index}: lookaround and backreferences are disabled in this demo")
     for r in rules:
         bid = getattr(r.config, "baseline_id", None)
         if bid is not None and db.get(SchemaBaseline, bid) is None:

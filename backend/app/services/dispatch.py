@@ -9,6 +9,7 @@ from fastapi import BackgroundTasks
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.demo import jobs as demo_jobs
 
 log = get_logger(__name__)
 
@@ -29,6 +30,7 @@ def dispatch(kind: str, job_id: uuid.UUID, background: BackgroundTasks | None = 
         celery_app.send_task(f"dataguard.{kind}", args=[str(job_id)])
         log.info("job dispatched", extra={"kind": kind, "job_id": str(job_id), "mode": "celery"})
     elif background is not None:
-        background.add_task(_inline(kind), str(job_id))
+        job = _inline(kind)
+        background.add_task(demo_jobs.wrap(job) if settings.public_demo else job, str(job_id))
     else:
         _inline(kind)(str(job_id))

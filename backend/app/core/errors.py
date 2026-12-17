@@ -20,6 +20,11 @@ class NotFoundError(DataGuardError):
     code = "not_found"
 
 
+class ForbiddenError(DataGuardError):
+    status_code = 403
+    code = "forbidden"
+
+
 class ConflictError(DataGuardError):
     status_code = 409
     code = "conflict"

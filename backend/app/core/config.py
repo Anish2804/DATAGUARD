@@ -47,6 +47,15 @@ class Settings(BaseSettings):
 
     worker_metrics_port: int = 9100
 
+    # Single-container deployment: serve the built frontend from the API process
+    frontend_dir: Path | None = None
+    # Public demo without accounts (app/demo.py)
+    public_demo: bool = False
+    demo_writes_per_minute: int = 20
+    demo_writes_per_hour: int = 200
+    demo_max_waiting_jobs: int = 4
+    demo_max_visitor_datasets: int = 40
+
     @field_validator("chunk_size")
     @classmethod
     def _chunk_bounds(cls, v: int) -> int:

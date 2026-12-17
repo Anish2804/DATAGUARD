@@ -10,6 +10,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.db import scope as _scope  # noqa: F401 - registers the visitor filter on every Session
 
 
 @lru_cache

@@ -17,6 +17,9 @@ Statuses are stored as `VARCHAR` with `CHECK` constraints (non-native enums), so
 | `processing_artifacts` | files produced by jobs (invalid records, issues, report, cleaned data) | unique (job_id, artifact_type) |
 | `processing_logs` | persisted job lifecycle events (started, skipped redelivery, cancelled, failed, completed); `GET /jobs/{id}/logs` | index on job_id |
 
+`datasets`, the job tables, `schema_baselines` and `processing_artifacts` also have an `owner` (migration 0002). It is NULL in
+normal use and holds an anonymous visitor token in the public demo. Baseline versions are unique per owner.
+
 ## Avoiding bloat
 Successful rows are never stored. Exact counts live in `validation_job_rules`, and at most `MAX_ISSUES_PER_RULE`
 (5,000) issue rows are stored per rule. The complete issue list is written to `issues.csv` and the invalid records

@@ -11,8 +11,9 @@ from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.errors import ConflictError, IngestionError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, IngestionError, NotFoundError
 from app.core.logging import get_logger
+from app.core.visitor import current_visitor
 from app.db.models import (
     Dataset,
     DatasetStatus,
@@ -143,8 +144,33 @@ def list_datasets(
     return list(items.scalars()), total
 
 
+def ensure_writable(ds: Dataset) -> None:
+    if current_visitor.get() is not None and ds.owner is None:
+        raise ForbiddenError("This sample dataset is shared by all demo visitors and cannot be changed")
+
+
+def evict_visitor_datasets(db: Session, settings: Settings) -> None:
+    """Public demo: keep only the newest visitor datasets so uploads cannot fill the disk."""
+    token = current_visitor.set(None)
+    try:
+        old = db.scalars(
+            select(Dataset.id)
+            .where(Dataset.owner.is_not(None), Dataset.status != DatasetStatus.DELETED)
+            .order_by(Dataset.created_at.desc())
+            .offset(settings.demo_max_visitor_datasets)
+        ).all()
+        for dataset_id in old:
+            try:
+                delete_dataset(db, settings, dataset_id)
+            except ConflictError:
+                continue  # still validating; the next upload retries
+    finally:
+        current_visitor.reset(token)
+
+
 def delete_dataset(db: Session, settings: Settings, dataset_id: uuid.UUID) -> Dataset:
     ds = get_dataset(db, dataset_id)
+    ensure_writable(ds)
     running = db.scalar(
         select(func.count())
         .select_from(ValidationJob)

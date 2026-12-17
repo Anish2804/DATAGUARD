@@ -6,7 +6,7 @@ import uuid
 from pathlib import PurePath
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
@@ -30,7 +30,8 @@ def create_baseline(db: Session, dataset_id: uuid.UUID, dataset_name: str | None
     schema = _profiled_schema(ds)
     name = (dataset_name or default_name(ds)).strip()[:255]
     version = (db.scalar(select(func.max(SchemaBaseline.version)).where(SchemaBaseline.dataset_name == name)) or 0) + 1
-    db.execute(update(SchemaBaseline).where(SchemaBaseline.dataset_name == name).values(is_active=False))
+    for old in db.scalars(select(SchemaBaseline).where(SchemaBaseline.dataset_name == name, SchemaBaseline.is_active)):
+        old.is_active = False
     b = SchemaBaseline(dataset_name=name, version=version, source_dataset_id=ds.id, schema=schema, is_active=True)
     db.add(b)
     db.commit()

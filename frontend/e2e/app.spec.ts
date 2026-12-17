@@ -29,6 +29,7 @@ async function chooseAndUpload(page: Page, name: string, buffer: Buffer) {
 const ruleCard = (page: Page, code: string) =>
   page.locator("section").filter({ has: page.getByRole("button", { name: "Remove" }) }).filter({ hasText: code });
 
+// Requests go through `page.request` so they share the page's cookie: in the public demo each browser sees only its own data.
 test.afterAll(async ({ request }) => {
   for (const id of created) await request.delete(`/api/v1/datasets/${id}`);
 });
@@ -76,11 +77,11 @@ test("a workflow file is rejected with an explanation", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("single multi-line object");
 });
 
-test("schema monitor reports drift against a saved baseline", async ({ page, request }) => {
+test("schema monitor reports drift against a saved baseline", async ({ page }) => {
   const base = `e2e-base-${RUN}.csv`;
   const next = `e2e-next-${RUN}.csv`;
-  await uploadByApi(request, "customer_data_sample.csv", base);
-  await uploadByApi(request, "customer_data_v2_drift.csv", next);
+  await uploadByApi(page.request, "customer_data_sample.csv", base);
+  await uploadByApi(page.request, "customer_data_v2_drift.csv", next);
   await page.goto("/schema");
   await page.getByLabel("Dataset", { exact: true }).selectOption({ label: base });
   await page.getByLabel("Baseline name").fill(`e2e-${RUN}`);
@@ -93,13 +94,13 @@ test("schema monitor reports drift against a saved baseline", async ({ page, req
   await expect(page.getByRole("listitem").filter({ hasText: /^phone → phone_number/ })).toBeVisible();
 });
 
-test("every page renders real data without browser errors", async ({ page, request }, info) => {
-  const id = await uploadByApi(request, "customer_data_sample.csv", `e2e-pages-${RUN}.csv`);
-  const submitted = await request.post(`/api/v1/datasets/${id}/validate`, {
+test("every page renders real data without browser errors", async ({ page }, info) => {
+  const id = await uploadByApi(page.request, "customer_data_sample.csv", `e2e-pages-${RUN}.csv`);
+  const submitted = await page.request.post(`/api/v1/datasets/${id}/validate`, {
     data: { rules: [{ rule_code: "EMAIL_FORMAT", config: { column: "email" } }] },
   });
   const job = (await submitted.json()).id as string;
-  await expect.poll(async () => (await (await request.get(`/api/v1/validation-jobs/${job}`)).json()).status).toBe("COMPLETED");
+  await expect.poll(async () => (await (await page.request.get(`/api/v1/validation-jobs/${job}`)).json()).status).toBe("COMPLETED");
 
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(`${page.url()}: ${e.message}`));

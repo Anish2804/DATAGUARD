@@ -118,7 +118,8 @@ export default function DatasetLibrary() {
                   <td className="whitespace-nowrap text-right">
                     <Link className="mr-2 text-xs text-accent hover:underline" to={`/validate?dataset=${d.id}`}>Validate</Link>
                     <button className="mr-2 text-xs text-accent hover:underline" onClick={() => setHistoryFor(d)}>History</button>
-                    <button className="text-xs text-bad hover:underline" onClick={() => doDelete(d)}>Delete</button>
+                    {d.shared ? <span className="text-xs text-muted">Sample</span>
+                      : <button className="text-xs text-bad hover:underline" onClick={() => doDelete(d)}>Delete</button>}
                   </td>
                 </tr>
               ))}

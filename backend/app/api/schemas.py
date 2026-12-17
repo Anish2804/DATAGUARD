@@ -45,6 +45,7 @@ class DatasetOut(ORM):
     error_message: str | None
     created_at: datetime
     updated_at: datetime
+    shared: bool = False  # built-in sample of the public demo: read-only
     latest_quality_score: float | None = None
     latest_validation_job_id: uuid.UUID | None = None
 

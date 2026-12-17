@@ -6,20 +6,24 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import demo
 from app.api.v1 import datasets as datasets_routes
 from app.api.v1 import jobs as jobs_routes
 from app.core.config import get_settings
 from app.core.errors import DataGuardError
 from app.core.logging import configure_logging, get_logger
+from app.core.visitor import current_visitor
 from app.db.models import ValidationRule
 from app.db.session import get_engine, session_scope
 from app.observability.metrics import HTTP_REQUESTS
@@ -46,6 +50,22 @@ def _error(status: int, code: str, message: str, request: Request, details: Any 
     return JSONResponse(
         status_code=status, content={"error": {"code": code, "message": message, "details": details, "request_id": rid}}
     )
+
+
+def _serve_frontend(app: FastAPI, directory: Path) -> None:
+    app.mount("/assets", StaticFiles(directory=directory / "assets"))
+    headers = {
+        "Cache-Control": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "same-origin",
+    }
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise StarletteHTTPException(404, "Not Found")
+        return FileResponse(directory / "index.html", headers=headers)  # client-side routing
 
 
 def create_app() -> FastAPI:
@@ -78,6 +98,25 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Content-Disposition"],
     )
+
+    @app.middleware("http")
+    async def demo_guard(request: Request, call_next):  # noqa: ANN001, ANN202
+        if not settings.public_demo:
+            return await call_next(request)
+        try:
+            demo.check_write(request, settings)
+        except DataGuardError as exc:
+            return _error(exc.status_code, exc.code, exc.message, request)
+        visitor, is_new = demo.visitor_from(request)
+        token = current_visitor.set(visitor)
+        try:
+            response = await call_next(request)
+        finally:
+            current_visitor.reset(token)
+        if is_new:
+            secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+            response.set_cookie(demo.COOKIE, visitor, max_age=30 * 86400, httponly=True, samesite="lax", secure=secure)
+        return response
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # noqa: ANN001, ANN202
@@ -135,11 +174,14 @@ def create_app() -> FastAPI:
                 "checks": checks,
                 "execution_mode": settings.task_execution_mode,
                 "version": app.version,
+                "public_demo": settings.public_demo,
             },
         )
 
     app.include_router(datasets_routes.router, prefix=API_PREFIX)
     app.include_router(jobs_routes.router, prefix=API_PREFIX)
+    if settings.frontend_dir is not None:
+        _serve_frontend(app, settings.frontend_dir)
     return app
 
 

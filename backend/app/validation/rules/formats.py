@@ -8,6 +8,8 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
 from pandas.api import types as pdt
 from pydantic import Field, field_validator
 
@@ -271,6 +273,15 @@ class RegexConfig(RuleConfig):
         return v
 
 
+def is_linear_time(pattern: str) -> bool:
+    """True if RE2 can run the pattern. RE2 never backtracks, so it cannot hang; it lacks lookaround and backrefs."""
+    try:
+        pc.match_substring_regex(pa.array([""]), f"^(?:{pattern})$")
+    except pa.ArrowInvalid:
+        return False
+    return True
+
+
 class RegexPattern(Rule):
     code = "REGEX_PATTERN"
     name = "Regular expression"
@@ -282,16 +293,24 @@ class RegexPattern(Rule):
     Config = RegexConfig
     explanation = (
         "Python 're' syntax, pattern length <= 500. full_match=false means 'pattern found anywhere'. "
-        "Nulls are skipped. Patterns are user-supplied, so avoid catastrophic backtracking."
+        "Nulls are skipped. Runs on the linear-time RE2 engine; only lookaround and backreferences use Python's "
+        "backtracking engine (not allowed in the public demo)."
     )
 
     def evaluate(self, df: pd.DataFrame) -> RecordOutcome:
         cfg = self.config
         s = df[cfg.column]
         text = as_text(s)
-        flags = re.IGNORECASE if cfg.case_insensitive else 0
-        matcher = text.str.fullmatch if cfg.full_match else text.str.contains
-        ok = matcher(cfg.pattern, flags=flags).fillna(False).to_numpy(dtype=bool)
+        if is_linear_time(cfg.pattern):
+            pattern = f"^(?:{cfg.pattern})$" if cfg.full_match else cfg.pattern
+            hit = pc.match_substring_regex(
+                pa.array(text, type=pa.large_string(), from_pandas=True), pattern, ignore_case=cfg.case_insensitive
+            )
+            ok = pc.fill_null(hit, False).to_numpy(zero_copy_only=False)
+        else:
+            flags = re.IGNORECASE if cfg.case_insensitive else 0
+            matcher = text.str.fullmatch if cfg.full_match else text.str.contains
+            ok = matcher(cfg.pattern, flags=flags).fillna(False).to_numpy(dtype=bool)
         return outcome(
             ~ok, s.isna().to_numpy(), values=s, column=cfg.column, reasons=np.full(len(s), "does not match pattern")
         )

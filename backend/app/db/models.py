@@ -23,6 +23,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.core.visitor import current_visitor
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
@@ -70,7 +72,13 @@ def _pk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
 
-class Dataset(Base):
+class Owned:
+    """Rows created by a public-demo visitor carry that visitor's token; NULL means shared (see db/scope.py)."""
+
+    owner: Mapped[str | None] = mapped_column(String(64), index=True, default=lambda: current_visitor.get())
+
+
+class Dataset(Owned, Base):
     __tablename__ = "datasets"
 
     id: Mapped[uuid.UUID] = _pk()
@@ -113,7 +121,7 @@ class DatasetColumn(Base):
     dataset: Mapped[Dataset] = relationship(back_populates="columns")
 
 
-class ProfilingJob(Base):
+class ProfilingJob(Owned, Base):
     __tablename__ = "profiling_jobs"
 
     id: Mapped[uuid.UUID] = _pk()
@@ -145,7 +153,7 @@ class ValidationRule(Base):
     configuration_schema: Mapped[dict[str, Any]] = mapped_column(JSONB)
 
 
-class ValidationJob(Base):
+class ValidationJob(Owned, Base):
     __tablename__ = "validation_jobs"
 
     id: Mapped[uuid.UUID] = _pk()
@@ -221,9 +229,13 @@ class ValidationIssue(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class SchemaBaseline(Base):
+class SchemaBaseline(Owned, Base):
     __tablename__ = "schema_baselines"
-    __table_args__ = (UniqueConstraint("dataset_name", "version", name="uq_baseline_version"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "dataset_name", "version", "owner", name="uq_baseline_version", postgresql_nulls_not_distinct=True
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _pk()
     dataset_name: Mapped[str] = mapped_column(String(255), index=True)
@@ -236,7 +248,7 @@ class SchemaBaseline(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class ProcessingJob(Base):
+class ProcessingJob(Owned, Base):
     """Cleaning / export jobs."""
 
     __tablename__ = "processing_jobs"
@@ -256,7 +268,7 @@ class ProcessingJob(Base):
     duration_ms: Mapped[float | None] = mapped_column(Float)
 
 
-class ProcessingArtifact(Base):
+class ProcessingArtifact(Owned, Base):
     __tablename__ = "processing_artifacts"
     __table_args__ = (UniqueConstraint("job_id", "artifact_type", name="uq_artifact_job_type"),)
 
