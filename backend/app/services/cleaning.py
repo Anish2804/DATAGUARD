@@ -31,6 +31,7 @@ from app.ingestion.readers import open_reader
 from app.ingestion.storage import ensure_within
 from app.observability.metrics import ACTIVE_JOBS, JOB_FAILURES, PROCESSING_DURATION, RECORDS_PROCESSED
 from app.services import artifacts as art
+from app.services import filestore
 from app.services.datasets import dataset_path, get_dataset, reader_options
 from app.services.joblog import job_log
 from app.services.profiling import claim_job, worker_identity
@@ -90,7 +91,7 @@ def _invalid_rows(db: Session, settings: Settings, plan: CleaningPlan) -> dict[s
         ).scalar_one_or_none()
         if a is None:
             raise DataGuardError("Invalid-records artifact for the validation job is missing")
-        path = ensure_within(settings.artifacts_dir, a.storage_path)
+        path = filestore.ensure_local(db, settings, ensure_within(settings.artifacts_dir, a.storage_path))
         refs = pd.read_csv(path, usecols=["row_reference"])["row_reference"].to_numpy(dtype=np.int64)
         out[op.validation_job_id] = np.sort(refs)
     return out

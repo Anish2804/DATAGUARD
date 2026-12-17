@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.db.models import ProcessingArtifact
 from app.db.session import session_scope
 from app.ingestion.storage import remove_file
+from app.services import filestore
 
 TMP_MAX_AGE_SECONDS = 24 * 3600
 
@@ -22,6 +23,7 @@ def cleanup_expired(settings: Settings | None = None) -> dict[str, int]:
     with session_scope() as db:
         for a in db.execute(select(ProcessingArtifact).where(ProcessingArtifact.created_at < cutoff)).scalars():
             remove_file(settings.artifacts_dir, a.storage_path)
+            filestore.forget(db, settings, [a.storage_path])
             db.delete(a)
             removed_artifacts += 1
     removed_tmp = 0

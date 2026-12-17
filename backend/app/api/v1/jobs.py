@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, null, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
@@ -206,6 +206,7 @@ def export_invalid(
                 path=dest,
                 metadata={"rows": rows},
             )
+            ja.owner = job.owner or null()  # visible to everyone who can see the job
             db.commit()
         _, path = art.get_artifact_file(db, settings, ja.id)
     return FileResponse(

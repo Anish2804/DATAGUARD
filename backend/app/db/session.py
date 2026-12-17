@@ -15,7 +15,16 @@ from app.db import scope as _scope  # noqa: F401 - registers the visitor filter 
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+    settings = get_settings()
+    if settings.stateless_instances:  # many small instances behind a transaction-mode connection pooler
+        return create_engine(
+            settings.database_url,
+            pool_pre_ping=True,
+            pool_size=3,
+            max_overflow=7,
+            connect_args={"prepare_threshold": None},
+        )
+    return create_engine(settings.database_url, pool_pre_ping=True, pool_size=10, max_overflow=10)
 
 
 @lru_cache

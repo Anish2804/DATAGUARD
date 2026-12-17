@@ -14,5 +14,4 @@ frontend/dist
 frontend/e2e
 frontend/test-results
 !data/samples
-!deploy/demo/start.sh
 **/__pycache__

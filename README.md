@@ -45,8 +45,8 @@ Local development without containers for the app: see `DEPLOYMENT.md`.
 
 ## Public demo
 
-A single-container version for free hosting, with private uploads per visitor and built-in samples:
-[`DEPLOYMENT.md`](DEPLOYMENT.md#public-demo-one-container-no-accounts).
+**https://dataguard-beryl.vercel.app** opens with sample data, including a validated 100,000-record dataset. Uploads are private
+to your browser. It is a smaller version without Celery, Redis and Grafana: [`DEPLOYMENT.md`](DEPLOYMENT.md#public-demo-vercel).
 
 ## Reproduce the results
 

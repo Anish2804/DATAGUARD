@@ -31,34 +31,38 @@ docker compose down          # keep volumes
 docker compose down -v       # also delete data
 ```
 
-## Public demo (one container, no accounts)
+## Public demo (Vercel)
 
-`deploy/demo/Dockerfile` packs the frontend, API and PostgreSQL into one container for a free hosting plan (512 MB RAM,
-0.1 CPU). Samples, including a validated 100,000-record dataset, are built into the image. Nothing is persisted: each
-restart returns to that clean state. Redis, Celery, Prometheus and Grafana are not part of it; jobs run one at a time in
-the API process.
+Live at https://dataguard-beryl.vercel.app. `deploy/demo/Dockerfile` packs the frontend and API into one container image that
+runs on Vercel's container runtime, with a free Neon PostgreSQL database. Redis, Celery, Prometheus and Grafana are not part
+of it.
 
-**Deploy on Render:** sign in at https://render.com with GitHub, open
-https://render.com/deploy?repo=https://github.com/Anish2804/DATAGUARD and confirm. `render.yaml` holds all settings and no
-secret is needed. Later pushes to `main` are deployed once CI passes. A free service sleeps after 15 minutes without
-visitors, and the next visitor waits while it starts.
+Vercel starts and stops several copies of the container and sends any request to any of them, so a copy must not keep
+anything (`STATELESS_INSTANCES=true`): uploads and reports are stored in PostgreSQL (`app/services/filestore.py`), and a job
+finishes before its response is sent.
 
-**Run it locally:**
+**Deploy an update** (there is no automatic deployment; deploy after CI has passed):
+```bash
+npx vercel deploy --prod          # vercel.json points to deploy/demo/Dockerfile; DATABASE_URL comes from Neon
+```
+**After a new migration, or for a new database**, run this first. It migrates the database and adds the samples once:
 ```bash
 docker build -f deploy/demo/Dockerfile -t dataguard-demo .
-docker run --rm --memory 512m -p 8190:10000 dataguard-demo     # http://localhost:8190
+docker run --rm -e DATABASE_URL='<DATABASE_URL_UNPOOLED from Vercel>' dataguard-demo python -m app.demo_seed
+```
+**Rehearse it locally** with two copies behind a round-robin proxy (CI runs the browser tests against this):
+```bash
+DEMO_PORT=8190 docker compose -f deploy/demo/compose.yml up -d --build --wait proxy     # http://localhost:8190
+docker compose -f deploy/demo/compose.yml down -v
 ```
 
 | Risk of a public site without login | Protection (`PUBLIC_DEMO=true`) |
 |---|---|
 | Visitors see each other's data | Random HttpOnly cookie per browser; every ORM query returns only shared samples and the visitor's own rows (`app/db/scope.py`) |
 | Samples get deleted or changed | Read-only (403) |
-| Disk or memory exhaustion | 12 MB and 100,000 records per upload, one job at a time, at most 4 waiting, the 40 newest uploads are kept |
-| Flooding | 20 changes per minute and 200 per hour for all visitors together; reading is not limited |
+| Storage fills up | 4.3 MB and 100,000 records per upload; visitor data older than 24 hours, and all but the newest 40 uploads and 100 jobs, is deleted whenever someone uploads or validates |
+| Flooding | 20 changes per minute and 200 per hour for all visitors together, counted in the database; reading is not limited |
 | Regular expressions that never finish | Only patterns that the linear-time RE2 engine can run |
-
-Measured with Docker limits of 512 MB and 0.1 CPU: start 53 s, 1,000 records about 35 s from upload to report, 100,000
-records about 4 minutes, application memory at most 304 MiB. The hosting provider's own timing can differ.
 
 ## Automatic restart
 

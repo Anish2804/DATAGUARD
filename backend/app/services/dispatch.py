@@ -29,6 +29,9 @@ def dispatch(kind: str, job_id: uuid.UUID, background: BackgroundTasks | None = 
 
         celery_app.send_task(f"dataguard.{kind}", args=[str(job_id)])
         log.info("job dispatched", extra={"kind": kind, "job_id": str(job_id), "mode": "celery"})
+    elif settings.stateless_instances:
+        # The instance may be paused as soon as the response is sent, so finish the job first.
+        demo_jobs.wrap(_inline(kind))(str(job_id))
     elif background is not None:
         job = _inline(kind)
         background.add_task(demo_jobs.wrap(job) if settings.public_demo else job, str(job_id))

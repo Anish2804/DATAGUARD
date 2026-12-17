@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import shutil
 import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app import demo
+from app.core.config import Settings
+from app.db.session import get_engine
 from tests.conftest import upload
 
 pytestmark = pytest.mark.integration
@@ -130,6 +134,89 @@ def test_regex_cannot_hang_the_demo(visitors) -> None:  # noqa: ANN001
     assert time.perf_counter() - started < 10
     assert alice.get(f"/api/v1/validation-jobs/{job}").json()["invalid_records"] == 1
     assert run("(?=a)a+").status_code == 422
+
+
+def test_expired_visitor_data_is_really_deleted(visitors, settings) -> None:  # noqa: ANN001
+    sample, alice, bob = visitors
+    old = upload(alice, CSV, "old.csv").json()["dataset"]
+    ds, old_file = old["id"], settings.storage_dir / old["storage_filename"]
+    assert old_file.exists()
+    for target in (ds, sample):
+        alice.post(f"/api/v1/datasets/{target}/validate", json=RULES)
+    alice.post(f"/api/v1/datasets/{ds}/schema-baselines", json={"dataset_name": "old"})
+    with get_engine().begin() as c:
+        for t in ("datasets", "validation_jobs", "schema_baselines"):
+            c.execute(text(f"UPDATE {t} SET created_at = now() - interval '25 hours' WHERE owner IS NOT NULL"))
+    upload(bob, CSV, "new.csv")  # triggers the cleanup
+    with get_engine().connect() as c:
+        left = {
+            t: c.execute(text(f"SELECT count(*) FROM {t}")).scalar()
+            for t in ("datasets", "validation_jobs", "validation_issues", "schema_baselines", "processing_artifacts")
+        }
+    assert left == {
+        "datasets": 2,
+        "validation_jobs": 0,
+        "validation_issues": 0,
+        "schema_baselines": 0,
+        "processing_artifacts": 0,
+    }
+    assert not old_file.exists()
+
+
+def test_two_visitors_can_export_the_same_sample_report_as_json(client, settings, monkeypatch) -> None:  # noqa: ANN001
+    sample = upload(client, CSV, "sample.csv").json()["dataset"]["id"]
+    job = client.post(f"/api/v1/datasets/{sample}/validate", json=RULES).json()["id"]
+    monkeypatch.setattr(settings, "public_demo", True)
+    for visitor in (TestClient(client.app), TestClient(client.app)):
+        r = visitor.get(f"/api/v1/validation-jobs/{job}/export", params={"format": "json"})
+        assert r.status_code == 200 and len(r.json()) == 1
+
+
+def test_every_request_can_hit_a_different_instance(visitors, settings, monkeypatch) -> None:  # noqa: ANN001
+    """Wiping the local disk before each request simulates instances that share only the database."""
+    _, alice, _ = visitors
+    monkeypatch.setattr(settings, "stateless_instances", True)
+
+    def call(method: str, path: str, **kw):  # noqa: ANN003, ANN202
+        shutil.rmtree(settings.data_dir)
+        settings.ensure_dirs()
+        r = alice.request(method, f"/api/v1{path}", **kw)
+        assert r.status_code < 300, (path, r.text)
+        return r
+
+    ds = call("POST", "/datasets/upload", files={"file": ("a.csv", CSV)}).json()["dataset"]["id"]
+    assert call("GET", f"/datasets/{ds}").json()["status"] == "READY"
+    assert len(call("GET", f"/datasets/{ds}/records").json()["records"]) == 3
+    assert call("GET", f"/datasets/{ds}/download").content == CSV
+    job = call("POST", f"/datasets/{ds}/validate", json=RULES).json()["id"]
+    assert call("GET", f"/validation-jobs/{job}").json()["invalid_records"] == 1
+    assert call("GET", f"/validation-jobs/{job}/report").json()["records"]["invalid"] == 1
+    for fmt in ("csv", "json"):
+        assert b"bad" in call("GET", f"/validation-jobs/{job}/export", params={"format": fmt}).content
+    plan = {"operations": [{"type": "filter_invalid_rows", "validation_job_id": job}], "output_format": "csv"}
+    clean = call("POST", f"/datasets/{ds}/clean", json=plan).json()["id"]
+    artifact = call("GET", f"/processing-jobs/{clean}").json()["artifacts"][0]["id"]
+    assert call("GET", f"/artifacts/{artifact}/download").content.count(b"@") == 2
+    call("DELETE", f"/datasets/{ds}")
+    upload(alice, CSV, "b.csv")  # the cleanup removes the deleted dataset's files from the database
+    with get_engine().connect() as c:
+        assert c.execute(text("SELECT count(*) FROM stored_files")).scalar() == 1
+
+
+def test_write_limit_is_shared_by_all_instances(visitors, settings, monkeypatch) -> None:  # noqa: ANN001
+    _, alice, bob = visitors
+    monkeypatch.setattr(settings, "stateless_instances", True)
+    monkeypatch.setattr(settings, "demo_writes_per_minute", 2)
+    for name in ("a.csv", "b.csv"):
+        demo.writes.reset()  # a different instance: its own counter is empty
+        assert upload(alice, CSV, name).status_code == 201
+    demo.writes.reset()
+    assert upload(bob, CSV, "c.csv").status_code == 429
+
+
+def test_hosting_provider_database_urls_use_psycopg3() -> None:
+    for url in ("postgres://u:p@h/d?sslmode=require", "postgresql://u:p@h/d?sslmode=require"):
+        assert Settings(database_url=url).database_url == "postgresql+psycopg://u:p@h/d?sslmode=require"
 
 
 def test_single_container_serves_the_frontend(tmp_path: Path) -> None:

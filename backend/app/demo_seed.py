@@ -1,10 +1,15 @@
-"""Fill an empty database with the shared sample datasets (run while building the demo image)."""
+"""Migrate the demo database and add the shared samples once. Safe to run again: python -m app.demo_seed"""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import func, select
+
 from app.core.config import get_settings
+from app.db.models import Dataset
 from app.db.session import session_scope
 from app.main import sync_rule_catalogue
 from app.services.datasets import upload_dataset
@@ -28,7 +33,13 @@ def seed(path: Path, validate: bool) -> None:
 
 
 def main() -> None:
+    command.upgrade(Config("alembic.ini"), "head")
+    with session_scope() as db:
+        if db.scalar(select(func.count()).select_from(Dataset).where(Dataset.owner.is_(None))):
+            print("samples already present")
+            return
     settings = get_settings()
+    settings.max_upload_bytes = max(settings.max_upload_bytes, 12_000_000)  # the 100,000-record sample
     settings.ensure_dirs()
     sync_rule_catalogue()
     df, labels = generate(100_000)

@@ -11,15 +11,20 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
+from sqlalchemy import func, select
 
 from app.core.config import Settings
 from app.core.errors import DataGuardError
+from app.db.models import Dataset, ProcessingJob, SchemaBaseline, ValidationJob
+from app.db.session import session_scope
 
 COOKIE = "dg_visitor"
 COOKIE_RE = re.compile(r"[A-Za-z0-9_-]{43}")
 MULTIPART_OVERHEAD = 64 * 1024
+BUSY = "The public demo is busy right now. Please try again in a few minutes."
 _WRITES = ("POST", "PUT", "PATCH", "DELETE")
 
 
@@ -47,7 +52,7 @@ class WriteLimiter:
                 self._times.popleft()
             last_minute = sum(1 for t in self._times if now - t <= 60)
             if last_minute >= per_minute or len(self._times) >= per_hour:
-                raise TooManyRequestsError("The public demo is busy right now. Please try again in a few minutes.")
+                raise TooManyRequestsError(BUSY)
             self._times.append(now)
 
     def reset(self) -> None:
@@ -88,6 +93,22 @@ def visitor_from(request: Request) -> tuple[str, bool]:
     return (token, False) if COOKIE_RE.fullmatch(token) else (secrets.token_urlsafe(32), True)
 
 
+def check_shared_writes(settings: Settings) -> None:
+    """The same limit across all instances, counted from what visitors created in the database."""
+    now = datetime.now(UTC)
+    last_minute = last_hour = 0
+    with session_scope() as db:
+        for cls in (Dataset, ValidationJob, ProcessingJob, SchemaBaseline):
+            recent = func.count().filter(cls.created_at > now - timedelta(minutes=1))
+            minute, hour = db.execute(
+                select(recent, func.count()).where(cls.owner.is_not(None), cls.created_at > now - timedelta(hours=1))
+            ).one()
+            last_minute += minute
+            last_hour += hour
+    if last_minute >= settings.demo_writes_per_minute or last_hour >= settings.demo_writes_per_hour:
+        raise TooManyRequestsError(BUSY)
+
+
 def check_write(request: Request, settings: Settings) -> None:
     if request.method not in _WRITES:
         return
@@ -100,3 +121,5 @@ def check_write(request: Request, settings: Settings) -> None:
         if jobs.waiting >= settings.demo_max_waiting_jobs:
             raise TooManyRequestsError("Several jobs are already waiting. Please try again in a minute.")
     writes.check(settings.demo_writes_per_minute, settings.demo_writes_per_hour)
+    if settings.stateless_instances and request.method == "POST":
+        check_shared_writes(settings)

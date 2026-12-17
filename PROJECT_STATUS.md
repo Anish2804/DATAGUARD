@@ -63,8 +63,9 @@ was 41,018 rec/s and the job took 4.6 s (a single observation inside a Linux con
   the browser-test screenshots; `latest.json` is now included and the browser test checks for it.
 
 ## Public demo
-Single-container image for free hosting (`deploy/demo/`, `render.yaml`): per-visitor isolation, read-only samples and usage
-limits, tested under 512 MB / 0.1 CPU and in CI (DEPLOYMENT.md).
+https://dataguard-beryl.vercel.app (Vercel container + Neon PostgreSQL): per-visitor isolation, read-only samples and usage limits.
+CI runs the browser tests against two copies behind a proxy (DEPLOYMENT.md). The first version kept its database inside the
+container, and uploads disappeared because Vercel runs several copies; state now lives only in PostgreSQL.
 
 ## Known defects and limitations
 - The `EMAIL_FORMAT` rule rejects internationalised (RFC 6531) addresses (documented and measured). `PHONE_FORMAT`

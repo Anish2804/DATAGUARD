@@ -55,6 +55,17 @@ class Settings(BaseSettings):
     demo_writes_per_hour: int = 200
     demo_max_waiting_jobs: int = 4
     demo_max_visitor_datasets: int = 40
+    demo_max_visitor_jobs: int = 100
+    demo_retention_hours: int = 24
+    # Several instances that share only the database (e.g. Vercel): files go through PostgreSQL, jobs run in the request
+    stateless_instances: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg3(cls, v: str) -> str:
+        """Hosting providers hand out postgres:// or postgresql:// URLs."""
+        scheme, sep, rest = v.partition("://")
+        return f"postgresql+psycopg://{rest}" if sep and scheme in ("postgres", "postgresql") else v
 
     @field_validator("chunk_size")
     @classmethod

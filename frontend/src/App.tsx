@@ -45,7 +45,7 @@ export default function App() {
         </nav>
         {health.data?.public_demo && (
           <div role="note" className="border-b border-line bg-surface-2 px-4 py-2 text-sm">
-            <b>Public demo.</b> Anything you upload is visible only in this browser and is erased when the demo restarts.
+            <b>Public demo.</b> Anything you upload is visible only in this browser and is deleted within about a day. Files up to 4 MB.
             Please do not upload real personal data.{" "}
             <a className="text-accent hover:underline" href="https://github.com/Anish2804/DATAGUARD" target="_blank" rel="noreferrer">Source code on GitHub</a>
           </div>

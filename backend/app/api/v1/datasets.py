@@ -61,7 +61,7 @@ def upload(
         raise FileTooLargeError(f"Upload exceeds the maximum size of {settings.max_upload_bytes} bytes")
     ds, job = datasets.upload_dataset(db, settings, file.file, file.filename, file_format, delimiter, encoding)
     if settings.public_demo:
-        datasets.evict_visitor_datasets(db, settings)
+        datasets.purge_visitor_data(db, settings)
     dispatch("profile", job.id, background)
     return UploadResponse(dataset=DatasetOut.model_validate(ds), profiling_job_id=job.id)
 
@@ -161,6 +161,8 @@ def validate(dataset_id: uuid.UUID, body: ValidationRequest, db: DB, settings: C
     job = validation.create_validation_job(
         db, settings, dataset_id, [r.model_dump() for r in body.rules], body.score_weights, body.chunk_size
     )
+    if settings.public_demo:
+        datasets.purge_visitor_data(db, settings)
     dispatch("validate", job.id, background)
     return job
 

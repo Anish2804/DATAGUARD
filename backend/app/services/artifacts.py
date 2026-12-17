@@ -12,10 +12,11 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import NotFoundError
 from app.db.models import ProcessingArtifact
 from app.ingestion.storage import ensure_within, safe_join
+from app.services import filestore
 
 CONTENT_TYPES = {
     ".csv": "text/csv",
@@ -99,6 +100,7 @@ def register(
     path: Path,
     metadata: dict[str, Any] | None = None,
 ) -> ProcessingArtifact:
+    filestore.publish(db, get_settings(), path)
     art = ProcessingArtifact(
         dataset_id=dataset_id,
         job_id=job_id,
@@ -117,7 +119,7 @@ def get_artifact_file(db: Session, settings: Settings, artifact_id: uuid.UUID) -
     if art is None:
         raise NotFoundError(f"Artifact {artifact_id} not found")
     path = ensure_within(settings.artifacts_dir, art.storage_path)
-    if not path.exists():
+    if not filestore.ensure_local(db, settings, path).exists():
         raise NotFoundError("Artifact file no longer exists (expired or deleted)")
     return art, path
 

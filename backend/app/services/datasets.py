@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from sqlalchemy import String, cast, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import String, cast, delete, func, or_, select
+from sqlalchemy.orm import Session, object_session
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, ForbiddenError, IngestionError, NotFoundError
@@ -19,13 +19,17 @@ from app.db.models import (
     DatasetStatus,
     JobStatus,
     ProcessingArtifact,
+    ProcessingJob,
+    ProcessingLog,
     ProfilingJob,
+    SchemaBaseline,
     ValidationJob,
 )
 from app.ingestion.detect import detect_format
 from app.ingestion.readers import ReaderOptions, open_reader
-from app.ingestion.storage import promote, remove_file, sanitize_display_name, stream_to_temp
+from app.ingestion.storage import ensure_within, promote, remove_file, sanitize_display_name, stream_to_temp
 from app.observability.metrics import DATASETS_UPLOADED
+from app.services import filestore
 
 log = get_logger(__name__)
 
@@ -45,9 +49,9 @@ def reader_options(settings: Settings, dataset: Dataset | None = None, chunk_siz
 
 
 def dataset_path(settings: Settings, dataset: Dataset) -> Path:
-    from app.ingestion.storage import ensure_within
-
-    return ensure_within(settings.storage_dir, dataset.storage_path)
+    path = ensure_within(settings.storage_dir, dataset.storage_path)
+    db = object_session(dataset)
+    return path if db is None else filestore.ensure_local(db, settings, path)
 
 
 def upload_dataset(
@@ -93,6 +97,7 @@ def upload_dataset(
         profiling_status=JobStatus.PENDING,
     )
     db.add(ds)
+    filestore.publish(db, settings, stored.path)
     db.flush()
     job = ProfilingJob(dataset_id=ds.id, status=JobStatus.PENDING)
     db.add(job)
@@ -149,22 +154,55 @@ def ensure_writable(ds: Dataset) -> None:
         raise ForbiddenError("This sample dataset is shared by all demo visitors and cannot be changed")
 
 
-def evict_visitor_datasets(db: Session, settings: Settings) -> None:
-    """Public demo: keep only the newest visitor datasets so uploads cannot fill the disk."""
+def purge_visitor_data(db: Session, settings: Settings) -> None:
+    """Public demo: really delete visitor data that is old, deleted, or beyond the newest N (all visitors together)."""
     token = current_visitor.set(None)
     try:
-        old = db.scalars(
-            select(Dataset.id)
-            .where(Dataset.owner.is_not(None), Dataset.status != DatasetStatus.DELETED)
-            .order_by(Dataset.created_at.desc())
-            .offset(settings.demo_max_visitor_datasets)
+        if not db.scalar(select(func.pg_try_advisory_xact_lock(7203))):
+            return  # another request is already cleaning up
+        now = datetime.now(UTC)
+        expired = now - timedelta(hours=settings.demo_retention_hours)
+
+        def surplus(cls: Any, keep: int) -> Any:
+            newest = select(cls.id).where(cls.owner.is_not(None)).order_by(cls.created_at.desc()).limit(keep)
+            return cls.owner.is_not(None) & ((cls.created_at < expired) | cls.id.not_in(newest))
+
+        active = select(ValidationJob.dataset_id).where(
+            ValidationJob.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
+            ValidationJob.created_at > now - timedelta(minutes=10),
+        )
+        datasets = list(
+            db.scalars(
+                select(Dataset.id).where(
+                    (Dataset.owner.is_not(None) & (Dataset.status == DatasetStatus.DELETED))
+                    | (surplus(Dataset, settings.demo_max_visitor_datasets) & Dataset.id.not_in(active))
+                )
+            )
+        )
+        jobs: dict[Any, list[uuid.UUID]] = {
+            cls: list(db.scalars(select(cls.id).where(surplus(cls, settings.demo_max_visitor_jobs))))
+            for cls in (ValidationJob, ProcessingJob, SchemaBaseline)
+        }
+        job_ids = jobs[ValidationJob] + jobs[ProcessingJob]
+        artifacts = db.scalars(
+            select(ProcessingArtifact.storage_path).where(
+                ProcessingArtifact.dataset_id.in_(datasets) | ProcessingArtifact.job_id.in_(job_ids)
+            )
         ).all()
-        for dataset_id in old:
-            try:
-                delete_dataset(db, settings, dataset_id)
-            except ConflictError:
-                continue  # still validating; the next upload retries
+        uploads = db.scalars(select(Dataset.storage_path).where(Dataset.id.in_(datasets))).all()
+        filestore.forget(db, settings, [*artifacts, *uploads])
+        db.execute(delete(ProcessingArtifact).where(ProcessingArtifact.job_id.in_(job_ids)))
+        for cls, ids in jobs.items():
+            db.execute(delete(cls).where(cls.id.in_(ids)))
+        db.execute(delete(Dataset).where(Dataset.id.in_(datasets)))  # rows that belong to it cascade
+        db.execute(delete(ProcessingLog).where(ProcessingLog.created_at < expired))
+        db.commit()
+        for p in artifacts:
+            remove_file(settings.artifacts_dir, p)
+        for p in uploads:
+            remove_file(settings.storage_dir, p)
     finally:
+        db.rollback()  # releases the lock when nothing was committed
         current_visitor.reset(token)
 
 
@@ -179,8 +217,10 @@ def delete_dataset(db: Session, settings: Settings, dataset_id: uuid.UUID) -> Da
     if running:
         raise ConflictError("Dataset has validation jobs in progress; cancel them first")
     remove_file(settings.storage_dir, ds.storage_path)
+    filestore.forget(db, settings, [ds.storage_path])
     for art in db.execute(select(ProcessingArtifact).where(ProcessingArtifact.dataset_id == ds.id)).scalars():
         remove_file(settings.artifacts_dir, art.storage_path)
+        filestore.forget(db, settings, [art.storage_path])
         db.delete(art)
     ds.status = DatasetStatus.DELETED
     ds.deleted_at = datetime.now(UTC)

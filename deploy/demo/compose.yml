@@ -1,0 +1,48 @@
+# Local rehearsal of the hosted demo: two instances that share only the database, behind a round-robin proxy, so
+# consecutive requests of one visitor hit different instances.
+#   docker compose -f deploy/demo/compose.yml up -d --build --wait proxy     -> http://localhost:8080 (DEMO_PORT)
+name: dataguard-demo
+
+x-demo: &demo
+  image: dataguard-demo
+  build: { context: ../.., dockerfile: deploy/demo/Dockerfile }
+  environment:
+    DATABASE_URL: postgresql://demo:demo@db:5432/demo
+  mem_limit: 2g
+
+services:
+  db:
+    image: postgres:17.6-alpine
+    environment: { POSTGRES_USER: demo, POSTGRES_PASSWORD: demo, POSTGRES_DB: demo }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  seed:
+    <<: *demo
+    command: ["python", "-m", "app.demo_seed"]
+    depends_on: { db: { condition: service_healthy } }
+
+  one: &instance
+    <<: *demo
+    depends_on: { seed: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:10000/api/v1/health', timeout=5)"]
+      interval: 3s
+      start_period: 60s
+      retries: 10
+
+  two: *instance
+
+  proxy:
+    image: nginx:1.27-alpine
+    volumes: ["./proxy.conf:/etc/nginx/conf.d/default.conf:ro"]
+    ports: ["${DEMO_PORT:-8080}:80"]
+    depends_on:
+      one: { condition: service_healthy }
+      two: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/v1/health"]
+      interval: 2s
+      retries: 15

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -76,7 +77,8 @@ def create_app() -> FastAPI:
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         settings.ensure_dirs()
         try:
-            sync_rule_catalogue()
+            if not settings.stateless_instances:  # otherwise done once by app.demo_seed
+                sync_rule_catalogue()
         except Exception:  # noqa: BLE001 - the API still starts; /health reports the database state
             log.exception("rule catalogue sync failed")
         yield
@@ -104,7 +106,7 @@ def create_app() -> FastAPI:
         if not settings.public_demo:
             return await call_next(request)
         try:
-            demo.check_write(request, settings)
+            await run_in_threadpool(demo.check_write, request, settings)
         except DataGuardError as exc:
             return _error(exc.status_code, exc.code, exc.message, request)
         visitor, is_new = demo.visitor_from(request)

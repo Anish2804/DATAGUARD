@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "demo": { "runtime": "container", "root": ".", "entrypoint": "deploy/demo/Dockerfile" }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "demo" } }]
+}
