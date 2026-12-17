@@ -31,6 +31,21 @@ docker compose down          # keep volumes
 docker compose down -v       # also delete data
 ```
 
+## Automatic restart
+
+Every long-running service has `restart: unless-stopped`: Docker restarts it after a crash and when Docker itself starts.
+Containers you stop yourself (`docker compose stop` or `down`) stay stopped until you run `docker compose up -d`.
+
+**Linux:** enable Docker at boot with `sudo systemctl enable docker`.
+
+**Windows + WSL2:** Windows does not start WSL by itself and shuts it down when idle. This script adds a shortcut to your
+Startup folder that starts WSL at sign-in and keeps it running (no administrator rights needed):
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\autostart.ps1 -Distro Ubuntu    # your name from: wsl -l
+powershell -ExecutionPolicy Bypass -File scripts\windows\autostart.ps1 -Remove           # undo
+```
+Keeping WSL running also keeps its memory in use.
+
 ## Local development (no containers for the app)
 
 ```bash

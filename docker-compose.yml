@@ -15,6 +15,7 @@ x-backend-env: &backend-env
 
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:17.6-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-dataguard}
@@ -31,6 +32,7 @@ services:
       retries: 20
 
   redis:
+    restart: unless-stopped
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
     ports:
@@ -52,6 +54,7 @@ services:
     restart: "no"
 
   api:
+    restart: unless-stopped
     image: dataguard-backend:latest
     environment: *backend-env
     volumes:
@@ -65,6 +68,7 @@ services:
         condition: service_healthy
 
   worker:
+    restart: unless-stopped
     image: dataguard-backend:latest
     # solo pool: one job per process; scale with `docker compose up --scale worker=N`.
     command: ["celery", "-A", "app.workers.celery_app", "worker", "--pool=solo", "-B", "-l", "INFO",
@@ -85,6 +89,7 @@ services:
       start_period: 20s
 
   frontend:
+    restart: unless-stopped
     build: ./frontend
     image: dataguard-frontend:latest
     ports:
@@ -94,6 +99,7 @@ services:
         condition: service_healthy
 
   prometheus:
+    restart: unless-stopped
     image: prom/prometheus:v3.5.0
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
     volumes:
@@ -106,6 +112,7 @@ services:
         condition: service_healthy
 
   grafana:
+    restart: unless-stopped
     image: grafana/grafana:12.1.1
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}

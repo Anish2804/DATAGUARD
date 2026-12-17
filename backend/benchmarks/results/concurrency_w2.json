@@ -1,0 +1,32 @@
+{
+  "workers": 2,
+  "jobs": 6,
+  "records_per_job": 100000,
+  "rules": 21,
+  "expected_invalid_per_job": 13535,
+  "median_seconds": 9.22535089999974,
+  "median_records_per_second": 65038.17648822626,
+  "rounds": [
+    {
+      "seconds": 8.990409700000328,
+      "records_per_second": 66737.78170531851,
+      "distinct_workers": 2,
+      "max_jobs_running_at_once": 2,
+      "median_job_seconds": 2.7658576019999828
+    },
+    {
+      "seconds": 9.22535089999974,
+      "records_per_second": 65038.17648822626,
+      "distinct_workers": 2,
+      "max_jobs_running_at_once": 2,
+      "median_job_seconds": 2.6254211504999603
+    },
+    {
+      "seconds": 9.540866899999855,
+      "records_per_second": 62887.367184632785,
+      "distinct_workers": 2,
+      "max_jobs_running_at_once": 2,
+      "median_job_seconds": 2.9758178035000356
+    }
+  ]
+}

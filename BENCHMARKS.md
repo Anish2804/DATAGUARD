@@ -161,6 +161,26 @@ Per rule (CSV):
 Aggregate rules: MISSING_VALUE_THRESHOLD (0 of 1 checks failed, as expected), REQUIRED_COLUMNS (0/9),
 UNEXPECTED_COLUMNS (0/9), SCHEMA_DRIFT (0/9) and NUMERIC_DISTRIBUTION_CHECK (1/3, the intended `max_value` breach).
 
+## Concurrent jobs and API load
+
+Measured on 2026-12-17 against a separate Docker Compose stack in WSL2 (4 virtual CPUs, 4.8 GiB RAM, shared with
+other idle containers). These numbers are not comparable with the native-Windows table above.
+
+**Concurrent validation jobs** (`benchmarks/benchmark_concurrency.py`): six 21-rule jobs on the 100K CSV submitted at
+once; 1 discarded warm-up round + 3 measured rounds. Every job had to finish COMPLETED on its first attempt with exactly
+13,535 invalid records.
+
+| Workers | Median time for 6 jobs | Range | Combined records / second | Speed-up |
+|---|---|---|---|---|
+| 1 | 15.86 s | 15.65-16.20 | 37,832 | 1.0x |
+| 2 | 9.23 s | 8.99-9.54 | 65,038 | 1.7x |
+| 3 | 8.71 s | 6.71-9.18 | 68,892 | 1.8x |
+
+The third worker adds little here: the rounds overlap with the 2-worker range, and single jobs become slower.
+
+**API load** (Locust, 20 users, about 50 s, 3 workers, 1,000-record sample): 744 requests, 0 failures, 14.5 requests/s,
+median 25 ms, p95 89 ms, p99 1.1 s, max 1.5 s. All 53 validation jobs it submitted completed.
+
 ## Limitations of these measurements
 * The data is synthetic with clear-cut defects. Precision and recall measure whether the implementation matches
   its specification, not how well rules suit messy real-world data. Uniqueness labels come from an independent
@@ -169,8 +189,7 @@ UNEXPECTED_COLUMNS (0/9), SCHEMA_DRIFT (0/9) and NUMERIC_DISTRIBUTION_CHECK (1/3
   IQR rule on heavy-tailed real data would flag natural extremes.
 * Single laptop, no CPU pinning, other applications running. The run-to-run standard deviation is 6–11% of the
   mean, and the chunk-size comparison was dominated by this noise.
-* Throughput is single-process. Parallel workers have not been benchmarked.
-* The Locust load test (`benchmarks/locustfile.py`) was written but not run for this report.
+* The format throughput table is single-process. Parallel workers are measured separately below.
 
 ## Reproduce
 ```bash
@@ -179,5 +198,11 @@ cd backend && uv sync && uv run alembic upgrade head
 uv run python -m benchmarks.generate_dataset --rows 100000
 uv run python -m benchmarks.benchmark_report --reps 10 --warmups 2     # ~12 min on the machine above
 uv run python -m benchmarks.benchmark_memory --format csv
+```
+Concurrency and load (stack running; `--workers` must match `--scale worker=N`):
+```bash
+docker compose up -d --wait --scale worker=3
+uv run python -m benchmarks.benchmark_concurrency --workers 3
+uv run locust -f benchmarks/locustfile.py --host http://localhost:8000 --headless -u 20 -r 5 -t 60s
 ```
 On Windows, set `PYTHONUTF8=1` so the summary table (it contains `≥`) prints to the console.

@@ -7,5 +7,6 @@ coverage.json
 htmlcov
 var
 prof
-benchmarks/results
+benchmarks/results/*
+!benchmarks/results/latest.json
 .env

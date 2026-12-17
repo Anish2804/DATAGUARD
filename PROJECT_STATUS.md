@@ -38,6 +38,9 @@
 | Backend: pytest (unit + integration + correctness + 100K scale) | **171 passed**, 0 failed (100 s) |
 | Backend: ruff lint + format check | clean |
 | Frontend: `tsc --noEmit`, Vitest | clean, **10 passed** |
+| Frontend: browser tests (Playwright, real Chrome) | **4 passed**: upload-to-issues journey, file rejection, schema drift, all pages without browser errors |
+| Concurrent jobs | 6 simultaneous 100K jobs with 1, 2 and 3 workers: all correct, first attempt (BENCHMARKS.md) |
+| Load (Locust) | 20 users, 744 requests, 0 failures, p95 89 ms |
 | Frontend: production build | OK (largest chunk 449 kB, Recharts) |
 | GitHub Actions (github.com/Anish2804/DATAGUARD) | backend-lint, backend-tests (171 tests on Linux + PostgreSQL service, 80% gate), frontend, docker (build + stack health): **all passing** |
 | Docker Compose | all 8 services healthy; upload → Celery profiling → Celery validation → report verified through nginx; Prometheus targets `dataguard-api` and `dataguard-worker` up with real values; Grafana dashboard provisioned |
@@ -56,6 +59,8 @@ was 41,018 rec/s and the job took 4.6 s (a single observation inside a Linux con
 
 - A pretty-printed JSON config file was accepted as NDJSON and marked READY with 2 junk records. Multi-line single
   objects are now rejected at upload, and any file with more malformed than valid rows ends as FAILED.
+- The Performance Center showed no benchmark in Docker because the image left out the results file. Found by looking at
+  the browser-test screenshots; `latest.json` is now included and the browser test checks for it.
 
 ## Known defects and limitations
 - The `EMAIL_FORMAT` rule rejects internationalised (RFC 6531) addresses (documented and measured). `PHONE_FORMAT`
@@ -64,13 +69,8 @@ was 41,018 rec/s and the job took 4.6 s (a single observation inside a Linux con
   `max()`, so it shows correctly.
 - The chunk-size throughput comparison was too noisy on this laptop to rank chunk sizes (BENCHMARKS.md).
 - Profiling is the slowest pipeline stage (≈ 2.5 s per 100K CSV records).
-- The frontend has not been tested in a browser by an automated UI test (Playwright etc.). Component tests run
-  against real API response shapes, and the pages were exercised against the live API only through the backend
-  integration tests and curl.
-- The Locust load test exists but has not been run. Parallel-worker throughput has not been benchmarked.
 - The project was built and measured on Windows + WSL2 Docker. Linux-native numbers may differ.
 
 ## Next actions
-1. Add Playwright end-to-end UI tests.
-2. Speed up profiling (skip pattern analysis on identifier-like columns, cache date parsing).
-3. Optional: an IDN-aware email mode; libphonenumber-based phone validation.
+1. Speed up profiling (skip pattern analysis on identifier-like columns, cache date parsing).
+2. Optional: an IDN-aware email mode; libphonenumber-based phone validation.

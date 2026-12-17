@@ -8,6 +8,7 @@ job submissions (which also exercises concurrent job execution in the worker or 
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from locust import HttpUser, between, events, task
@@ -32,6 +33,12 @@ def upload_sample(environment, **_: object) -> None:  # noqa: ANN001
         )
     r.raise_for_status()
     STATE["dataset_id"] = r.json()["dataset"]["id"]
+    url = f"{environment.host}/api/v1/datasets/{STATE['dataset_id']}"
+    deadline = time.monotonic() + 60
+    while httpx.get(url, timeout=10).json()["status"] != "READY":  # validation is refused (409) until profiled
+        if time.monotonic() > deadline:
+            raise RuntimeError("sample dataset was not profiled within 60 s")
+        time.sleep(0.2)
 
 
 class DashboardUser(HttpUser):

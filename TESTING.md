@@ -51,6 +51,22 @@ schema-driven rule form (anyOf / $ref resolution, typed inputs) and two pages re
 working directory is `c:\…` (some Git Bash setups), Vite resolves modules twice and Vitest fails with
 "failed to find the current suite". WSL and CI are unaffected.
 
+## Browser tests (Playwright)
+`frontend/e2e/` drives the real application in Google Chrome: upload -> validate -> report -> issue filters, rejection
+of a non-dataset file, schema drift, and every page rendering with no browser errors. CI runs it against the Compose stack.
+```bash
+cd frontend
+npm run test:e2e                                        # against http://localhost:8080
+E2E_BASE_URL=http://localhost:8180 npm run test:e2e     # against another stack
+```
+The tests delete the datasets they upload, but leave one schema baseline named `e2e-<timestamp>` and the job history. To
+keep your own data clean, use a separate stack:
+```bash
+export POSTGRES_HOST_PORT=5534 REDIS_HOST_PORT=6481 API_PORT=8100 FRONTEND_PORT=8180
+docker compose -p dataguard-test up -d --build --wait api worker frontend
+docker compose -p dataguard-test down -v               # removes only the test stack and its data
+```
+
 ## Load test (Locust)
 `backend/benchmarks/locustfile.py` exercises the read APIs and validation job submission against a running stack:
 ```bash
