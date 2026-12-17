@@ -140,6 +140,17 @@ def test_profiling_failure_is_reported(client, monkeypatch) -> None:  # noqa: AN
     assert job["status"] == "FAILED"
 
 
+def test_mostly_malformed_file_fails_profiling_instead_of_ready(client) -> None:  # noqa: ANN001
+    data = "\n".join(['{"a": 1}', "{oops", "[1, 2]", "not json", ""]).encode()
+    r = upload(client, data, "messy.ndjson")
+    assert r.status_code == 201
+    ds = client.get(f"/api/v1/datasets/{r.json()['dataset']['id']}").json()
+    assert ds["status"] == "FAILED" and "3 of 4 rows are malformed" in ds["error_message"]
+    pretty = "\n".join(["{", '  "name": "workflow",', '  "tasks": []', "}", ""]).encode()
+    bad = upload(client, pretty, "workflow.json", "json")
+    assert bad.status_code == 415 and "single multi-line object" in bad.json()["error"]["message"]
+
+
 def test_not_found_and_request_validation_errors(client) -> None:  # noqa: ANN001
     rid = uuid.uuid4()
     for url in (

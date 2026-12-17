@@ -101,6 +101,14 @@ def run_profiling(job_id: uuid.UUID | str, settings: Settings | None = None) -> 
             if time.perf_counter() - started > settings.processing_timeout_seconds:
                 raise DataGuardError("Profiling exceeded the processing timeout")
         profile = profiler.finalize()
+        malformed = reader.report.malformed_count
+        if malformed > profile["record_count"]:
+            # More than half of the rows could not be parsed: the file is almost certainly not in the
+            # detected format. Fail loudly instead of profiling a handful of accidental "records".
+            raise DataGuardError(
+                f"{malformed} of {malformed + profile['record_count']} rows are malformed; the file does not look "
+                f"like valid {fmt.upper()} data"
+            )
         if profile["record_count"] == 0:
             raise DataGuardError("Dataset contains no records")
         read_report = reader.report.to_dict()

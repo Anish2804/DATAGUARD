@@ -88,6 +88,17 @@ def test_detect_formats_by_content_not_extension(tmp_path: Path) -> None:
     assert detect_format(tmp_path / "p.bin").file_format == "parquet"
 
 
+def test_pretty_printed_single_object_is_not_ndjson(tmp_path: Path) -> None:
+    pretty = "\n".join(["{", '  "format": "workflow/v1",', '  "tasks": [', '    {"name": "a"}', "  ]", "}", ""])
+    with pytest.raises(UnsupportedFileError, match="single multi-line object"):
+        detect_format(write(tmp_path, "cfg.json", pretty))
+    # A genuine NDJSON file (first line is a complete object) is still accepted.
+    ndjson = "\n".join(['{"a": 1}', '{"a": 2}', ""])
+    assert detect_format(write(tmp_path, "ok.json", ndjson)).file_format == "ndjson"
+    # Single-line object without a trailing newline is one NDJSON record.
+    assert detect_format(write(tmp_path, "one.json", '{"a": 1}')).file_format == "ndjson"
+
+
 def test_detect_rejects_bad_inputs(tmp_path: Path) -> None:
     with pytest.raises(UnsupportedFileError, match="empty"):
         detect_format(write(tmp_path, "e.csv", b""))

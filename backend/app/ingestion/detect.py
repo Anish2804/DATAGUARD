@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -98,6 +99,20 @@ def detect_format(
         if stripped.startswith("["):
             detected = DetectedFormat("json", encoding=enc)
         elif stripped.startswith("{"):
+            # NDJSON means every line is one complete object. A pretty-printed single object (e.g. a config
+            # file) also starts with "{" but its first line is not valid JSON on its own: reject it clearly
+            # instead of parsing each line as a "record".
+            first_line, newline, _ = stripped.partition("\n")
+            if newline:
+                try:
+                    first = json.loads(first_line.strip())
+                except json.JSONDecodeError:
+                    first = None
+                if not isinstance(first, dict):
+                    raise UnsupportedFileError(
+                        "This JSON file is a single multi-line object, not a dataset. Upload a JSON array of "
+                        "records ([{...}, {...}]) or newline-delimited JSON (one complete object per line)."
+                    )
             detected = DetectedFormat("ndjson", encoding=enc)
         else:
             if delimiter is not None and (len(delimiter) != 1 or delimiter in '"\r\n'):
