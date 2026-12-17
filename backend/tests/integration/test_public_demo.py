@@ -231,5 +231,5 @@ def test_single_container_serves_the_frontend(tmp_path: Path) -> None:
     _serve_frontend(app, tmp_path)
     c = TestClient(app)
     assert "DATAGUARD" in c.get("/datasets/123").text and c.get("/assets/a.js").text == "1"
-    assert c.get("/").headers["x-frame-options"] == "DENY"
+    assert c.get("/").headers["x-frame-options"] == "DENY" and c.head("/").status_code == 200
     assert c.get("/api/v1/nope").status_code == 404 and c.get("/assets/../index.html").status_code == 200

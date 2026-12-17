@@ -12,7 +12,7 @@ drift reports and cleaned datasets. Every figure in this repository was measured
 | Records processed | 100K+ | 100,000 per format, end to end into PostgreSQL | PASS |
 | Validation rules | 15+ | 21 (each with positive / negative / edge tests) | PASS |
 | Throughput (validation, median of 10 runs) | 10K+/s | CSV 72,189 · Parquet 77,647 · JSON 37,681 · NDJSON 36,131 rec/s | PASS |
-| Backend coverage | 80%+ | 96.25% | PASS |
+| Backend coverage | 80%+ | 96.19% | PASS |
 | Precision / recall (labelled data) | measure | 0.9945 / 1.0000 (91 FP, all from the documented RFC 6531 email limitation; 0 FN) | measured |
 
 Method, per-run numbers, memory and limitations: `BENCHMARKS.md`.

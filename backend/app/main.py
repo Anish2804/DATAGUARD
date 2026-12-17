@@ -62,7 +62,7 @@ def _serve_frontend(app: FastAPI, directory: Path) -> None:
         "Referrer-Policy": "same-origin",
     }
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(path: str) -> FileResponse:
         if path.startswith("api/"):
             raise StarletteHTTPException(404, "Not Found")
